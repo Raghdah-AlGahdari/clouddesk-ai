@@ -12,7 +12,8 @@ from schemas import (
     Token,
     UserCreate,
     UserResponse,
-    CategoryResponse
+    CategoryResponse,
+    TicketUpdate,
 )
 from security import create_access_token, hash_password, verify_password
 from sqlalchemy import select, text
@@ -166,3 +167,35 @@ def list_all_tickets(
         .all()
     )
     return tickets
+
+@app.patch("/admin/tickets/{ticket_id}", response_model=TicketResponse)
+def update_ticket(
+    ticket_id: int,
+    ticket_data: TicketUpdate,
+    current_user: User = Depends(require_staff),  # noqa: B008
+    db: Session = Depends(get_db),  # noqa: B008
+):
+    # 1. Find the ticket, 404 if it doesn't exist
+    ticket = db.get(Ticket, ticket_id)
+    if ticket is None:
+        raise HTTPException(status_code=404, detail="Ticket not found")
+
+    # 2. Keep only the fields the admin actually sent
+    updates = ticket_data.model_dump(exclude_unset=True)
+    
+    # 3. If an assignee was sent (not null), check it's a real staff member
+    assignee_id = updates.get("assigned_to")
+    if assignee_id is not None:
+        assignee = db.get(User, assignee_id)
+        if assignee is None or assignee.role not in ["agent", "admin"]:
+            raise HTTPException(status_code=400, detail="Invalid assigned_to")
+
+
+    # 4. Apply each change to the ticket
+    for key, value in updates.items():
+        setattr(ticket, key, value)
+
+    # 4. Save and return the updated ticket
+    db.commit()
+    db.refresh(ticket)
+    return ticket

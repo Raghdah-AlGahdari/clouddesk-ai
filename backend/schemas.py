@@ -38,7 +38,7 @@ class TicketResponse(BaseModel):
     title: str
     description: str
     priority: Literal["low", "medium", "high"]
-    status: Literal["open", "in_progress", "closed"]
+    status: Literal["open", "in_progress", "resolved", "closed"]
     user_id: int
     created_at: datetime
     category: CategoryResponse | None = None
@@ -50,4 +50,9 @@ class LoginRequest(BaseModel):
 class Token(BaseModel):
     access_token:str
     token_type: str = "bearer"
+
+class TicketUpdate(BaseModel):
+    priority: Literal["low", "medium", "high"] | None = None
+    status: Literal["open", "in_progress", "resolved", "closed"] | None = None
+    assigned_to: int | None = None
 
