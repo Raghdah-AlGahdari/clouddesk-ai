@@ -13,9 +13,10 @@ Table tickets {
   title varchar(200) [not null]
   description text [not null]
   priority varchar(10) [not null, default: 'medium']
-  status varchar(20) [not null, default: 'open']
+  status varchar(20) [not null, default: 'open', note: 'open | in_progress | resolved | closed']
   user_id integer [not null]
-  category_id integer [not null]
+  assigned_to integer [note :'agent working on the ticket']
+  category_id integer
   created_at timestamp [not null, default: `now()`]
 }
 
@@ -27,3 +28,4 @@ Table categories{
 
 Ref user_tickets: tickets.user_id > users.id // one to many 
 Ref ticket_category: tickets.category_id > categories.id //many to one
+Ref ticket_assignee: tickets.assigned_to > users.id// many to one 
