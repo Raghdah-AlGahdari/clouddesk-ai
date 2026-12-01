@@ -40,6 +40,7 @@ class TicketResponse(BaseModel):
     priority: Literal["low", "medium", "high"]
     status: Literal["open", "in_progress", "resolved", "closed"]
     user_id: int
+    assigned_to: int | None = None
     created_at: datetime
     category: CategoryResponse | None = None
 

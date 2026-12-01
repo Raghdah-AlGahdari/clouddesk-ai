@@ -199,3 +199,19 @@ def update_ticket(
     db.commit()
     db.refresh(ticket)
     return ticket
+
+@app.get("/admin/staff", response_model=list[UserResponse])
+def list_staff(
+    current_user: User = Depends(require_staff),  # noqa: B008
+    db: Session = Depends(get_db),  # noqa: B008
+):
+    staff = (
+        db.execute(
+            select(User)
+            .where(User.role.in_(["agent", "admin"]))
+            .order_by(User.full_name)
+        )
+        .scalars()
+        .all()
+    )
+    return staff
