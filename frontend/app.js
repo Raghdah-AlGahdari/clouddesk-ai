@@ -109,7 +109,18 @@ if (ticketForm) {
                 ticketList.appendChild(row);
             }
         }
-
+        // Show the Admin panel link only for staff
+        async function checkRole() {
+            const response = await fetch(`${API_URL}/me`, {
+                headers: {
+                    "Authorization": `Bearer ${token}`,
+                    },
+                });
+                const user = await response.json();
+                if (user.role === "admin" || user.role === "agent") {
+                    document.getElementById("adminLink").style.display = "";
+                }
+            }
         //fill the category dropdown from the API
         async function loadCategories() {
             // /categories is public, so no token is needed
@@ -128,6 +139,7 @@ if (ticketForm) {
         // 3. Show the tickets as soon as the page opens
         loadTickets();
         loadCategories();
+        checkRole();
         // ADD THE LOG OUT CODE HERE
         const logoutButton = document.getElementById("logoutButton");
         logoutButton.addEventListener("click", () => {
@@ -160,6 +172,204 @@ if (ticketForm) {
                 message.textContent = typeof result.detail === "string" ? result.detail : "Please check your details and try again.";
                 message.style.color = "red";
             }
+        });
+    }
+}
+
+const adminTicketList = document.getElementById("adminTicketList");
+if (adminTicketList) {
+    const token = localStorage.getItem("access_token");
+    if (!token) {
+        window.location.href = "login.html";
+    } else {
+        async function loadAdminTickets() {
+            const response = await fetch(`${API_URL}/admin/tickets`, {
+                headers: {
+                    "Authorization": `Bearer ${token}`,
+                },
+            });
+
+            if (response.status === 401) {
+                localStorage.removeItem("access_token");
+                window.location.href = "login.html";
+                return;
+            }
+
+            if (response.status === 403) {
+                window.location.href = "tickets.html";
+                return;
+            }
+
+            const tickets = await response.json();
+            adminTicketList.innerHTML = "";
+            for (const ticket of tickets) {
+                const row = document.createElement("tr");
+
+                const titleCell = document.createElement("td");
+                titleCell.textContent = ticket.title;
+                row.appendChild(titleCell);
+
+                const ownerCell = document.createElement("td");
+                ownerCell.textContent = ticket.user_id;
+                row.appendChild(ownerCell);
+
+                const categoryCell = document.createElement("td");
+                categoryCell.textContent = ticket.category ? ticket.category.name : "—";
+                row.appendChild(categoryCell);
+
+                // Status: a dropdown the admin can change
+                const statusCell = document.createElement("td");
+                const statusSelect = document.createElement("select");// An empty dropdown for now, we'll fill it in below
+
+                // Part A: one <option> per status
+                const statuses = ["open", "in_progress", "resolved", "closed"];
+                for (const status of statuses) {
+                    const option = document.createElement("option");
+                    option.value = status;        // sent to the API → "in_progress"
+                    option.textContent = status;  // shown to the admin → "in_progress"
+                    statusSelect.appendChild(option);
+                }
+                statusSelect.value = ticket.status;   // show the current status
+                // Part B: when the admin picks a new status, send a PATCH
+                statusSelect.addEventListener("change", async () => {
+                    const message = document.getElementById("message");
+                    const response = await fetch(`${API_URL}/admin/tickets/${ticket.id}`, {
+                        method: "PATCH",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "Authorization": `Bearer ${token}`,
+                        },
+                        body: JSON.stringify({ status: statusSelect.value }),
+                    });
+
+                    if (response.ok) {
+                        message.textContent = `Ticket "${ticket.title}" updated`;
+                        message.style.color = "green";
+                        loadAdminTickets();   // refresh the table
+                    } else {
+                        message.textContent = "Couldn't update the ticket. Try again.";
+                        message.style.color = "red";
+                    }
+                });
+
+                statusCell.appendChild(statusSelect);
+                row.appendChild(statusCell);
+
+
+                const priorityCell = document.createElement("td");
+                const prioritySelect = document.createElement("select");
+                // Part A: one <option> per Priority
+                const priorityOptions = ["low", "medium", "high"];
+                for (const priority of priorityOptions) {
+                    const option = document.createElement("option");
+                    option.value = priority;        // what gets SENT
+                    option.textContent = priority;  // what the admin SEES
+                    prioritySelect.appendChild(option);
+                }
+                prioritySelect.value = ticket.priority;   // show the current priority
+
+                // Part B: when the admin picks a new priority, send a PATCH
+                prioritySelect.addEventListener("change", async () => {
+                    const message = document.getElementById("message");
+                    const response = await fetch(`${API_URL}/admin/tickets/${ticket.id}`, {
+                        method: "PATCH",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "Authorization": `Bearer ${token}`,
+                        },
+                        body: JSON.stringify({ priority: prioritySelect.value }),
+                    });
+
+                    if (response.ok) {
+                        message.textContent = `Ticket "${ticket.title}" updated`;
+                        message.style.color = "green";
+                        loadAdminTickets();   // refresh the table
+                    } else {
+                        message.textContent = "Couldn't update the ticket. Try again.";
+                        message.style.color = "red";
+                    }
+                });
+
+                priorityCell.appendChild(prioritySelect);
+                row.appendChild(priorityCell);
+
+                const assignedToCell = document.createElement("td");
+                const assignedToSelect = document.createElement("select");
+
+                const defaultOption = document.createElement("option");
+                defaultOption.value = "";
+                defaultOption.textContent = "Unassigned";
+                assignedToSelect.appendChild(defaultOption);
+
+                for (const person of staffList) {
+                    const option = document.createElement("option");
+                    option.value = person.id;
+                    option.textContent = person.full_name;
+                    assignedToSelect.appendChild(option);
+                }
+                assignedToSelect.value = ticket.assigned_to || ""; // show the current assigned staff or unassigned
+                assignedToSelect.addEventListener("change", async () => {
+                    const message = document.getElementById("message");
+                    const response = await fetch(`${API_URL}/admin/tickets/${ticket.id}`, {
+                        method: "PATCH",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "Authorization": `Bearer ${token}`,
+                        },
+                        body: JSON.stringify({ assigned_to: assignedToSelect.value || null }),
+                    });
+
+                    if (response.ok) {
+                        message.textContent = `Ticket "${ticket.title}" updated`;
+                        message.style.color = "green";
+                        loadAdminTickets();   // refresh the table
+                    } else {
+                        message.textContent = "Couldn't update the ticket. Try again.";
+                        message.style.color = "red";
+
+                    }
+                });
+
+
+                assignedToCell.appendChild(assignedToSelect);
+                row.appendChild(assignedToCell);
+                adminTicketList.appendChild(row);
+
+            }
+        }
+        let staffList = [];
+        async function loadStaff() {
+            const response = await fetch(`${API_URL}/admin/staff`, {
+                headers: {
+                    "Authorization": `Bearer ${token}`,
+                },
+            });
+
+            if (response.status === 401) {
+                localStorage.removeItem("access_token");
+                window.location.href = "login.html";
+                return;
+            }
+
+            if (response.status === 403) {
+                window.location.href = "tickets.html";
+                return;
+            }
+
+            staffList = await response.json();   // save the staff list
+        }
+        // Load the staff FIRST, then build the table
+        async function startAdminPage() {
+            await loadStaff();
+            loadAdminTickets();
+        }
+        startAdminPage();
+
+        const logoutButton = document.getElementById("logoutButton");
+        logoutButton.addEventListener("click", () => {
+            // forget the token, then go to login
+            localStorage.removeItem("access_token");
+            window.location.href = "login.html";
         });
     }
 }
