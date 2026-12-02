@@ -56,4 +56,9 @@ class TicketUpdate(BaseModel):
     priority: Literal["low", "medium", "high"] | None = None
     status: Literal["open", "in_progress", "resolved", "closed"] | None = None
     assigned_to: int | None = None
+    
+
+class RoleUpdate(BaseModel):
+    role: Literal["user", "agent", "admin"] | None = None
+    
 
