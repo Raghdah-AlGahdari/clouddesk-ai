@@ -14,6 +14,7 @@ from schemas import (
     UserResponse,
     CategoryResponse,
     TicketUpdate,
+    RoleUpdate,
 )
 from security import create_access_token, hash_password, verify_password
 from sqlalchemy import select, text
@@ -59,6 +60,11 @@ def get_current_user(
 def require_staff(current_user: User = Depends(get_current_user)) -> User:  # noqa: B008
     if current_user.role not in ["agent", "admin"]:
         raise HTTPException(status_code=403, detail="Staff access required")
+    return current_user
+
+def require_admin(current_user: User = Depends(get_current_user)) -> User:  # noqa: B008
+    if current_user.role != "admin":
+        raise HTTPException(status_code=403, detail="Admin access required")
     return current_user
 
 
@@ -215,3 +221,35 @@ def list_staff(
         .all()
     )
     return staff
+
+@app.get("/admin/users", response_model=list[UserResponse])
+def list_users(
+    current_user: User = Depends(require_admin),  # noqa: B008
+    db: Session = Depends(get_db),  # noqa: B008
+):
+    users = (
+        db.execute(
+            select(User)
+            .order_by(User.full_name)
+        )
+        .scalars()
+        .all()
+    )
+    return users
+
+@app.patch("/admin/users/{user_id}/role", response_model=UserResponse)
+def update_user_role(
+    user_id: int,
+    role_data: RoleUpdate,
+    current_user: User = Depends(require_admin),  # noqa: B008
+    db: Session = Depends(get_db),  # noqa: B008
+):
+    user = db.get(User, user_id)
+    if user is None:
+        raise HTTPException(status_code=404, detail="User not found")
+    if current_user.id == user_id:
+        raise HTTPException(status_code=400, detail="Cannot change your own role")
+    user.role = role_data.role
+    db.commit()
+    db.refresh(user)
+    return user

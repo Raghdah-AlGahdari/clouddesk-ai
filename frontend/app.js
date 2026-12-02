@@ -362,8 +362,83 @@ if (adminTicketList) {
         async function startAdminPage() {
             await loadStaff();
             loadAdminTickets();
+            loadUsers();
         }
         startAdminPage();
+
+                // Users section: admin only
+        async function loadUsers() {
+            const response = await fetch(`${API_URL}/admin/users`, {
+                headers: {
+                    "Authorization": `Bearer ${token}`,
+                },
+            });
+
+            // 1. Agent → not allowed to see users: keep the section hidden, stay on the page
+            if (response.status === 403) {
+                return;
+            }
+
+            // 2. Admin → show the section
+            document.getElementById("usersSection").style.display = "";
+
+            const users = await response.json();
+            const userList = document.getElementById("userList");
+            userList.innerHTML = "";   // safe: empties the table, no user data involved
+
+            // 3. One row per user, built with textContent (safe from XSS)
+            for (const user of users) {
+                const row = document.createElement("tr");
+
+                const nameCell = document.createElement("td");
+                nameCell.textContent = user.full_name;
+                row.appendChild(nameCell);
+
+                const emailCell = document.createElement("td");
+                emailCell.textContent = user.email;
+                row.appendChild(emailCell);
+
+                 const roleCell = document.createElement("td");
+                const roleSelect = document.createElement("select");// An empty dropdown for now, we'll fill it in below
+
+                // Part A: one <option> per role
+                const roles = ["user", "agent", "admin"];
+                for (const role of roles) {
+                    const option = document.createElement("option");
+                    option.value = role;        
+                    option.textContent = role;  
+                    roleSelect.appendChild(option);
+                }
+                roleSelect.value = user.role;   // show the current role
+                // Part B: when the admin picks a new role, send a PATCH
+                roleSelect.addEventListener("change", async () => {
+                    const message = document.getElementById("message");
+                    const response = await fetch(`${API_URL}/admin/users/${user.id}/role`, {
+                        method: "PATCH",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "Authorization": `Bearer ${token}`,
+                        },
+                        body: JSON.stringify({ role: roleSelect.value }),
+                    });
+
+                    if (response.ok) {
+                        message.textContent = `User "${user.full_name}" updated`;
+                        message.style.color = "green";
+                        loadUsers();   // refresh the table
+                    } else {
+                        const errorData = await response.json();
+                        message.textContent = errorData.detail || "Couldn't update the user. Try again.";
+                        message.style.color = "red";
+                        loadUsers();   // refresh the table to show the old role
+                    }
+                });
+
+                roleCell.appendChild(roleSelect);
+                row.appendChild(roleCell);
+                userList.appendChild(row);
+            }
+        }
 
         const logoutButton = document.getElementById("logoutButton");
         logoutButton.addEventListener("click", () => {
