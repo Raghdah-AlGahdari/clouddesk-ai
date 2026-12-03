@@ -16,6 +16,7 @@ class User(Base):
     )
 
     tickets = relationship("Ticket", back_populates="user", foreign_keys="Ticket.user_id")
+    comments = relationship("Comment", back_populates="user")
 
 
 class Ticket(Base):
@@ -34,6 +35,7 @@ class Ticket(Base):
     )
 
     user = relationship("User", back_populates="tickets", foreign_keys=[user_id])
+    comments = relationship("Comment", back_populates="ticket")
     category = relationship("Category", back_populates="tickets")
 
 
@@ -43,3 +45,18 @@ class Category(Base):
     name = Column(String(50), unique=True, nullable=False)
     
     tickets = relationship("Ticket", back_populates="category")
+
+
+class Comment(Base):
+    __tablename__ = "comments"
+
+    id = Column(Integer, primary_key=True)
+    body = Column(Text, nullable=False)
+    ticket_id = Column(Integer, ForeignKey("tickets.id"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    created_at = Column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    ticket = relationship("Ticket", back_populates="comments")
+    user = relationship("User", back_populates="comments")
