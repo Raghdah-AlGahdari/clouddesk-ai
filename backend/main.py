@@ -4,7 +4,7 @@ from config import settings
 from database import Base, engine, get_db
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from models import Ticket, User, Category
+from models import Ticket, User, Category, Comment
 from schemas import (
     LoginRequest,
     TicketCreate,
@@ -15,6 +15,8 @@ from schemas import (
     CategoryResponse,
     TicketUpdate,
     RoleUpdate,
+    CommentCreate,
+    CommentResponse,
 )
 from security import create_access_token, hash_password, verify_password
 from sqlalchemy import select, text
@@ -61,6 +63,22 @@ def require_staff(current_user: User = Depends(get_current_user)) -> User:  # no
     if current_user.role not in ["agent", "admin"]:
         raise HTTPException(status_code=403, detail="Staff access required")
     return current_user
+
+def get_ticket_for_user(
+    ticket_id: int,
+    current_user: User = Depends(get_current_user),  # noqa: B008
+    db: Session = Depends(get_db),  # noqa: B008
+) -> Ticket:
+    ticket = db.get(Ticket, ticket_id)
+    if ticket is None:
+        raise HTTPException(status_code=404, detail="Ticket not found")
+
+    is_staff = current_user.role in ["agent", "admin"]
+    is_owner = ticket.user_id == current_user.id
+    if not (is_staff or is_owner):
+        raise HTTPException(status_code=403, detail="Access denied")
+
+    return ticket
 
 def require_admin(current_user: User = Depends(get_current_user)) -> User:  # noqa: B008
     if current_user.role != "admin":
@@ -253,3 +271,34 @@ def update_user_role(
     db.commit()
     db.refresh(user)
     return user
+
+@app.get("/tickets/{ticket_id}/comments", response_model=list[CommentResponse])
+def list_comments(
+    ticket_id: int,
+    ticket: Ticket = Depends(get_ticket_for_user),  # noqa: B008
+    db: Session = Depends(get_db),  # noqa: B008
+):
+    comments = (
+        db.execute(select(Comment).where(Comment.ticket_id == ticket_id).order_by(Comment.created_at.asc()))
+        .scalars()
+        .all()
+    )
+    return comments
+
+@app.post("/tickets/{ticket_id}/comments", response_model=CommentResponse, status_code=201)
+def create_comment(
+    ticket_id: int,
+    comment_data: CommentCreate,
+    current_user: User = Depends(get_current_user),  # noqa: B008
+    ticket: Ticket = Depends(get_ticket_for_user),  # noqa: B008
+    db: Session = Depends(get_db),  # noqa: B008
+):
+    new_comment = Comment(
+        user_id=current_user.id,
+        body=comment_data.body,
+        ticket_id=ticket_id
+    )
+    db.add(new_comment)
+    db.commit()
+    db.refresh(new_comment)
+    return new_comment
