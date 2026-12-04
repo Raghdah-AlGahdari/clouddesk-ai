@@ -302,3 +302,9 @@ def create_comment(
     db.commit()
     db.refresh(new_comment)
     return new_comment
+
+@app.get("/tickets/{ticket_id}", response_model=TicketResponse)
+def get_ticket(
+    ticket: Ticket = Depends(get_ticket_for_user),  # noqa: B008
+):
+    return ticket
