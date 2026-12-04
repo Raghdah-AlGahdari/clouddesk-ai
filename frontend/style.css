@@ -279,7 +279,12 @@ td {
 /* Status colours */
 .badge.open        { background: #DBEAFE; color: #1D4ED8; }
 .badge.in_progress { background: #EDE9FE; color: #5B21B6; }
+.badge.resolved    { background: #CCFBF1; color: #0F766E; }
 .badge.closed      { background: #DCFCE7; color: #15803D; }
+
+/* Assignee colours */
+.badge.assigned   { background: #E0F2FE; color: #0369A1; }
+.badge.unassigned { background: #FFEDD5; color: #9A3412; }
 
 /* Text sizes*/
 .content h1 {

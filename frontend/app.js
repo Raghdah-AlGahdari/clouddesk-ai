@@ -83,7 +83,10 @@ if (ticketForm) {
                 const row = document.createElement("tr");
                 //cell1:title
                 const titleCell = document.createElement("td");
-                titleCell.textContent = ticket.title;
+                const titleLink = document.createElement("a");
+                titleLink.href = `ticket_details.html?id=${ticket.id}`;
+                titleLink.textContent = ticket.title;
+                titleCell.appendChild(titleLink);
                 row.appendChild(titleCell);
                 // cell 2: priority, with a badge
                 const priorityCell = document.createElement("td");
@@ -106,6 +109,15 @@ if (ticketForm) {
                 categoryCell.textContent = ticket.category ? ticket.category.name : "—";
                 row.appendChild(categoryCell);
 
+
+                // cell 5: assignee
+                const assigneeCell = document.createElement("td");
+                const assigneeBadge = document.createElement("span");
+                assigneeBadge.className = ticket.assigned_to ? "badge assigned" : "badge unassigned";
+                assigneeBadge.textContent = ticket.assigned_to ? "Assigned" : "Unassigned";
+                assigneeCell.appendChild(assigneeBadge);
+                row.appendChild(assigneeCell);
+
                 ticketList.appendChild(row);
             }
         }
@@ -114,13 +126,13 @@ if (ticketForm) {
             const response = await fetch(`${API_URL}/me`, {
                 headers: {
                     "Authorization": `Bearer ${token}`,
-                    },
-                });
-                const user = await response.json();
-                if (user.role === "admin" || user.role === "agent") {
-                    document.getElementById("adminLink").style.display = "";
-                }
+                },
+            });
+            const user = await response.json();
+            if (user.role === "admin" || user.role === "agent") {
+                document.getElementById("adminLink").style.display = "";
             }
+        }
         //fill the category dropdown from the API
         async function loadCategories() {
             // /categories is public, so no token is needed
@@ -366,7 +378,7 @@ if (adminTicketList) {
         }
         startAdminPage();
 
-                // Users section: admin only
+        // Users section: admin only
         async function loadUsers() {
             const response = await fetch(`${API_URL}/admin/users`, {
                 headers: {
@@ -398,15 +410,15 @@ if (adminTicketList) {
                 emailCell.textContent = user.email;
                 row.appendChild(emailCell);
 
-                 const roleCell = document.createElement("td");
+                const roleCell = document.createElement("td");
                 const roleSelect = document.createElement("select");// An empty dropdown for now, we'll fill it in below
 
                 // Part A: one <option> per role
                 const roles = ["user", "agent", "admin"];
                 for (const role of roles) {
                     const option = document.createElement("option");
-                    option.value = role;        
-                    option.textContent = role;  
+                    option.value = role;
+                    option.textContent = role;
                     roleSelect.appendChild(option);
                 }
                 roleSelect.value = user.role;   // show the current role
@@ -448,3 +460,154 @@ if (adminTicketList) {
         });
     }
 }
+
+// ===== Ticket details page =====
+const ticketTitle = document.getElementById("ticketTitle");
+if (ticketTitle) {
+    // 1. Not logged in? Go to the login page
+    const token = localStorage.getItem("access_token");
+    if (!token) {
+        window.location.href = "login.html";
+    } else {
+        // 2. Read the ticket id from the URL: ticket_details.html?id=5 → "5"
+        const ticketId = new URLSearchParams(window.location.search).get("id");
+
+        // Small helper: make one coloured badge
+        function makeBadge(className, text) {
+            const badge = document.createElement("span");
+            badge.className = `badge ${className}`;
+            badge.textContent = text;
+            return badge;
+        }
+
+        // 3. Get this ticket from the API and fill the page
+        async function loadTicketDetails() {
+            const response = await fetch(`${API_URL}/tickets/${ticketId}`, {
+                headers: {
+                    "Authorization": `Bearer ${token}`,
+                },
+            });
+
+            // Token expired → back to login
+            if (response.status === 401) {
+                localStorage.removeItem("access_token");
+                window.location.href = "login.html";
+                return;
+            }
+
+            // 403 (not yours) or 404 (doesn't exist) → same friendly message
+            if (!response.ok) {
+                const message = document.getElementById("message");
+                message.textContent = "Ticket not found";
+                message.style.color = "red";
+                return;
+            }
+
+            const ticket = await response.json();
+
+            // Title
+            ticketTitle.textContent = ticket.title;
+
+            // Category · date
+            const category = ticket.category ? ticket.category.name : "No category";
+            const created = new Date(ticket.created_at).toLocaleDateString();
+            document.getElementById("ticketCategoryDate").textContent = `${category} · ${created}`;
+
+            // Badges: status, priority, assignee
+            const badges = document.getElementById("ticketBadges");
+            badges.innerHTML = "";   // safe: only empties the box
+            badges.appendChild(makeBadge(ticket.status, ticket.status));
+            badges.appendChild(makeBadge(ticket.priority, ticket.priority));
+            badges.appendChild(
+                ticket.assigned_to
+                    ? makeBadge("assigned", "Assigned")
+                    : makeBadge("unassigned", "Unassigned")
+            );
+
+            // Description
+            document.getElementById("ticketDescription").textContent = ticket.description;
+
+            return ticket;  // give the ticket back, so we can load its comments
+        } //end of loadTicketDetails 
+
+        // 5. Get this ticket's comments and show them, oldest first
+        async function loadComments(ticket) {
+            const response = await fetch(`${API_URL}/tickets/${ticket.id}/comments`, {
+                headers: {
+                    "Authorization": `Bearer ${token}`,
+                },
+            });
+
+            const comments = await response.json();
+            const commentsList = document.getElementById("commentsList");
+            commentsList.innerHTML = "";   // safe: only empties the box
+
+            // No comments yet
+            if (comments.length === 0) {
+                commentsList.textContent = "No comments yet";
+                return;
+            }
+
+            // One block per comment
+            for (const comment of comments) {
+                const item = document.createElement("div");
+                item.className = "comment";
+
+                // Who · when
+                const meta = document.createElement("p");
+                meta.className = "comment-meta";
+                const who = comment.user_id === ticket.user_id ? "Ticket owner" : "Support team";
+                const when = new Date(comment.created_at).toLocaleString();
+                meta.textContent = `${who} · ${when}`;
+
+                // The comment text (textContent → safe from XSS)
+                const body = document.createElement("p");
+                body.textContent = comment.body;
+
+                item.appendChild(meta);
+                item.appendChild(body);
+                commentsList.appendChild(item);
+            }
+        }
+
+        // 6. Load the ticket first, then its comments
+        async function startTicketPage() {
+            const ticket = await loadTicketDetails();
+            if (ticket) {
+                loadComments(ticket);
+                const commentForm = document.getElementById("commentForm");
+                commentForm.addEventListener("submit", async (event) => {
+                    event.preventDefault();
+                    const response = await fetch(`${API_URL}/tickets/${ticket.id}/comments`, {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json",
+                            "Authorization": `Bearer ${token}`,
+                        },
+                        body: JSON.stringify({
+                            body: document.getElementById("commentBody").value
+                        })
+                    });
+                    
+                    if (response.ok) {
+                        commentForm.reset();          // empty the box
+                        loadComments(ticket);         // show the new comment
+                    } else {
+                        const message = document.getElementById("message");
+                        message.textContent = "Couldn't add your comment. Try again.";
+                        message.style.color = "red";
+                    }
+                });
+            }
+        }
+        startTicketPage();
+
+        // Log out
+        const logoutButton = document.getElementById("logoutButton");
+        logoutButton.addEventListener("click", () => {
+            localStorage.removeItem("access_token");
+            window.location.href = "login.html";
+        });
+    }
+}
+
