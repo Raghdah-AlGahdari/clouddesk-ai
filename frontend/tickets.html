@@ -38,6 +38,7 @@
                                 <th>Priority</th>
                                 <th>Status</th>
                                 <th>Category</th>
+                                <th>Assignee</th>
                             </tr>
                         </thead>
                         <tbody id="ticketList"></tbody>
@@ -52,16 +53,16 @@
                         <label for="description">Description:</label>
                         <textarea id="description" name="description" required></textarea>
 
-                        <label for="category">Category</label>
-                        <select id="category" name="category_id" required>
-                            <option value="">Choose a category</option>
-                        </select>
-
                         <label for="priority">Priority:</label>
                         <select id="priority" name="priority" required>
                             <option value="low">Low</option>
                             <option value="medium" selected>Medium</option>
                             <option value="high">High</option>
+                        </select>
+
+                        <label for="category">Category</label>
+                        <select id="category" name="category_id" required>
+                            <option value="">Choose a category</option>
                         </select>
 
                         <button type="submit">Create Ticket</button>

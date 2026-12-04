@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ticket details | CloudDesk AI</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <link rel="icon" href="logo.svg" type="image/svg+xml">
+
+</head>
+
+<body>
+    <div class="app">
+        <nav class="sidebar">
+            <div class="logo">
+                <img src="logo.svg" alt="" width="32" height="32">
+                <span>CloudDesk AI</span>
+            </div>
+            <ul class="nav-links">
+                <li><a href="tickets.html" class="active">My Tickets</a></li>
+                <li id="adminLink" style="display: none"><a href="admin.html">Admin panel</a></li>
+                <li><a href="dashboard.html">Dashboard</a></li>
+            </ul>
+            <button id="logoutButton" class="btn-secondary">Log out</button>
+        </nav>
+        <main class="content">
+            <a href="tickets.html">← Back to my tickets</a>
+
+            <section class="card">
+                <h1 id="ticketTitle"></h1>
+                <p id="ticketCategoryDate"></p>
+                <div id="ticketBadges"></div>
+                <p id="ticketDescription"></p>
+            </section>
+            <section class="card" style="margin-top: 24px;">
+                <h2>Comments</h2>
+                <div id="commentsList"></div>
+                <form id="commentForm">
+                    <label for="commentBody">Add a comment:</label>
+                    <textarea id="commentBody" name="comment" required></textarea>
+                    <button type="submit">Add Comment</button>
+                </form>
+            </section>
+
+            <p id="message"></p>
+        </main>
+
+    </div>
+    <script src="app.js"></script>
+</body>
+
+</html>
