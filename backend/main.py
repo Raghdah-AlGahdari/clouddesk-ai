@@ -19,7 +19,7 @@ from schemas import (
     CommentResponse,
 )
 from security import create_access_token, hash_password, verify_password
-from sqlalchemy import select, text
+from sqlalchemy import select, text, func
 from sqlalchemy.orm import Session
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -271,6 +271,39 @@ def update_user_role(
     db.commit()
     db.refresh(user)
     return user
+
+
+@app.get("/admin/stats")
+def get_admin_stats(
+    current_user: User = Depends(require_staff),  # noqa: B008
+    db: Session = Depends(get_db),  # noqa: B008
+):
+    # 1. Total tickets → one number
+    total = db.execute(select(func.count(Ticket.id)).select_from(Ticket)).scalar_one()
+
+    # 2. How many tickets per status
+    status_rows = db.execute(
+        select(Ticket.status, func.count(Ticket.id)).group_by(Ticket.status)
+    ).all()
+
+    # 3. How many tickets per priority
+    priority_rows = db.execute(
+        select(Ticket.priority, func.count(Ticket.id)).group_by(Ticket.priority)
+    ).all()
+
+    # 4. How many tickets per category (needs a join: the name lives in categories)
+    category_rows = db.execute(
+        select(Category.name, func.count(Ticket.id))
+        .join(Ticket, Ticket.category_id == Category.id)
+        .group_by(Category.name)
+    ).all()
+
+    return {
+        "total": total,
+        "by_status": dict(status_rows),
+        "by_priority": dict(priority_rows),
+        "by_category": dict(category_rows),
+    }
 
 @app.get("/tickets/{ticket_id}/comments", response_model=list[CommentResponse])
 def list_comments(

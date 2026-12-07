@@ -121,7 +121,7 @@ if (ticketForm) {
                 ticketList.appendChild(row);
             }
         }
-        // Show the Admin panel link only for staff
+        // Show the Admin panel, Dashboard links only for staff
         async function checkRole() {
             const response = await fetch(`${API_URL}/me`, {
                 headers: {
@@ -131,6 +131,7 @@ if (ticketForm) {
             const user = await response.json();
             if (user.role === "admin" || user.role === "agent") {
                 document.getElementById("adminLink").style.display = "";
+                document.getElementById("dashboardLink").style.display = "";
             }
         }
         //fill the category dropdown from the API
@@ -588,7 +589,7 @@ if (ticketTitle) {
                             body: document.getElementById("commentBody").value
                         })
                     });
-                    
+
                     if (response.ok) {
                         commentForm.reset();          // empty the box
                         loadComments(ticket);         // show the new comment
@@ -611,3 +612,87 @@ if (ticketTitle) {
     }
 }
 
+const totalTickets = document.getElementById("total-tickets");
+if (totalTickets) {
+    const token = localStorage.getItem("access_token");
+    if (!token) {
+        window.location.href = "login.html";
+    } else {
+        async function loadTicketStats() {
+            const response = await fetch(`${API_URL}/admin/stats`, {
+                headers: {
+                    "Authorization": `Bearer ${token}`,
+                },
+            });
+
+            if (response.status === 401) {
+                localStorage.removeItem("access_token");
+                window.location.href = "login.html";
+                return;
+            }
+
+            if (response.status === 403) {
+                window.location.href = "tickets.html";
+                return;
+            }
+
+            const stats = await response.json();
+            totalTickets.textContent = stats.total;
+            document.getElementById("open-tickets").textContent = stats.by_status.open ?? 0;
+            document.getElementById("in-progress-tickets").textContent = stats.by_status.in_progress ?? 0;
+            document.getElementById("resolved-tickets").textContent = stats.by_status.resolved ?? 0;
+
+            return stats;
+        }
+        function drawPriorityChart(stats) {
+            new Chart(document.getElementById("priority-chart"), {
+                type: "doughnut",
+                data: {
+                    labels: ["Low", "Medium", "High"],
+                    datasets: [{
+                        label: "Tickets",
+                        data: [
+                            stats.by_priority.low ?? 0,
+                            stats.by_priority.medium ?? 0,
+                            stats.by_priority.high ?? 0
+                        ],
+                        backgroundColor: ["#94A3B8", "#F59E0B", "#EF4444"],   // low, medium, high
+                    }],
+                },
+                options: {
+                    maintainAspectRatio: false,   // fill the 280px box
+                },
+            });
+        }
+        function drawCategoryChart(stats) {
+            new Chart(document.getElementById("category-chart"), {
+                type: "bar",
+                data: {
+                    labels: Object.keys(stats.by_category),
+                    datasets: [{
+                        label: "Tickets",
+                        data: Object.values(stats.by_category),
+                        backgroundColor: "#3B82F6",   // blue
+                    }],
+                },
+                options: {
+                    maintainAspectRatio: false,   // fill the 280px box
+                }
+            });
+        }
+        async function startDashboard() {
+            const stats = await loadTicketStats();
+            if (stats) {
+                drawPriorityChart(stats);
+                drawCategoryChart(stats);
+            }
+        }
+        startDashboard();
+        // Log out
+        const logoutButton = document.getElementById("logoutButton");
+        logoutButton.addEventListener("click", () => {
+            localStorage.removeItem("access_token");
+            window.location.href = "login.html";
+        });
+    }
+}
