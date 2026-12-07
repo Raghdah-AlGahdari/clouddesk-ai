@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard | CloudDesk AI</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+    <link rel="icon" href="logo.svg" type="image/svg+xml">
+</head>
+
+<body>
+    <div class="app">
+        <!--- Sidebar navigation -->
+        <nav class="sidebar">
+            <div class="logo">
+                <img src="logo.svg" alt="" width="32" height="32">
+                <span>CloudDesk AI</span>
+            </div>
+            <ul class="nav-links">
+                <li><a href="tickets.html">My Tickets</a></li>
+                <li><a href="admin.html">Admin Panel</a></li>
+                <li><a href="dashboard.html" class="active">Dashboard</a></li>
+            </ul>
+            <button id="logoutButton" class="btn-secondary">Log out</button>
+        </nav>
+
+        <main class="content">
+            <!--- Dashboard content -->
+            <h1>Dashboard</h1>
+            <p>Ticket numbers at a glance</p>
+            <!--one grid , 4 cards-->
+            <div class="stats-grid">
+                <div class="card stat-card">
+                    <p class="stat-label">Total</p>
+                    <p class="stat-number" id="total-tickets">–</p>
+                </div>
+                <div class="card stat-card">
+                    <p class="stat-label">Open</p>
+                    <p class="stat-number" id="open-tickets">–</p>
+                </div>
+                <div class="card stat-card">
+                    <p class="stat-label">In progress</p>
+                    <p class="stat-number" id="in-progress-tickets">–</p>
+                </div>
+                <div class="card stat-card">
+                    <p class="stat-label">Resolved</p>
+                    <p class="stat-number" id="resolved-tickets">–</p>
+                </div>
+            </div>
+            <!-- Charts: 2 cards side by side -->
+            <div class="content-grid">
+                <section class="card">
+                    <h2>By priority</h2>
+                    <div class="chart-box">
+                        <canvas id="priority-chart"></canvas>
+                    </div>
+                </section>
+                <section class="card">
+                    <h2>By category</h2>
+                    <div class="chart-box">
+                        <canvas id="category-chart"></canvas>
+                    </div>
+                </section>
+            </div>
+            <!-- Error message -->
+            <p id="message"></p>
+        </main>
+    </div>
+    <!-- Scripts: Chart.js first, then your app.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="app.js"></script>
+</body>
+
+</html>
