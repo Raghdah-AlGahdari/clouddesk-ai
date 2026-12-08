@@ -1,10 +1,11 @@
 import jwt
+import uuid
 import models  # noqa: F401  (needed so SQLAlchemy knows the User and Ticket tables)
 from config import settings
 from database import Base, engine, get_db
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, UploadFile, File
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from models import Ticket, User, Category, Comment
+from models import Ticket, User, Category, Comment, Attachment
 from schemas import (
     LoginRequest,
     TicketCreate,
@@ -17,11 +18,14 @@ from schemas import (
     RoleUpdate,
     CommentCreate,
     CommentResponse,
+    AttachmentResponse,
 )
 from security import create_access_token, hash_password, verify_password
 from sqlalchemy import select, text, func
 from sqlalchemy.orm import Session
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from pathlib import Path
 
 
 app = FastAPI(title="CloudDesk AI API", version="0.1.0")
@@ -33,6 +37,10 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+# Attachment settings 
+UPLOAD_DIR = Path(__file__).parent / "uploads"
+ALLOWED_TYPES = {"image/jpeg", "image/png", "application/pdf"}
+MAX_FILE_SIZE = 5 * 1024 * 1024  # 5 MB
 
 
 def get_current_user(
@@ -341,3 +349,58 @@ def get_ticket(
     ticket: Ticket = Depends(get_ticket_for_user),  # noqa: B008
 ):
     return ticket
+
+@app.post("/tickets/{ticket_id}/attachments", response_model=AttachmentResponse, status_code=201)
+async def upload_attachment(
+   file: UploadFile = File(...),
+    ticket: Ticket = Depends(get_ticket_for_user),  # noqa: B008
+    current_user: User = Depends(get_current_user),  # noqa: B008
+    db: Session = Depends(get_db),  # noqa: B008
+):
+    # 1. Check the file type
+    if file.content_type not in ALLOWED_TYPES:
+        raise HTTPException(status_code=400, detail="Only PNG, JPEG or PDF files are allowed")
+
+    # 2. Check the file size
+    contents = await file.read()
+    if len(contents) > MAX_FILE_SIZE:
+        raise HTTPException(status_code=400, detail="File is too large (max 5 MB)")
+
+    # 3.a random, safe name (keep the original extension, e.g. ".png")
+    extension = Path(file.filename).suffix.lower()
+    stored_name= f"{uuid.uuid4().hex}{extension}"
+    #4. Save the file
+    (UPLOAD_DIR/stored_name).write_bytes(contents)
+
+    # 4. Create a database record for the attachment
+    new_attachment = Attachment(
+        ticket_id=ticket.id,
+        filename=file.filename,
+        stored_path=stored_name,
+        uploaded_by=current_user.id,
+    )
+    db.add(new_attachment)
+    db.commit()
+    db.refresh(new_attachment)
+
+    return new_attachment
+
+@app.get("/attachments/{attachment_id}")
+def download_attachment(
+    attachment_id: int,
+    current_user: User = Depends(get_current_user),  # noqa: B008
+    db: Session = Depends(get_db),  # noqa: B008
+):
+   # 1. Find the attachment
+    attachment = db.get(Attachment, attachment_id)
+    if attachment is None:
+        raise HTTPException(status_code=404, detail="Attachment not found")
+    
+    #2.access check: reuse your guard (it raises 403/404 b itself)
+    get_ticket_for_user(attachment.ticket_id, current_user=current_user, db=db)
+    
+    #3.send the file with its filename
+    return FileResponse(
+        UPLOAD_DIR/attachment.stored_path,
+        filename=attachment.filename,
+    )

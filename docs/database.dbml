@@ -31,11 +31,27 @@ id integer [primary key, increment]
 ticket_id integer [not null]
 user_id integer [not null]
 body text [not null]
-  created_at timestamp [not null, default: `now()`]
+created_at timestamp [not null, default: `now()`]
 }
+
+
+Table attachments {
+id integer [primary key, increment]
+ticket_id integer [not null]
+filename varchar(255) [not null]
+stored_path varchar(255) [not null]
+uploaded_by integer [not null]
+created_at timestamp [not null, default: `now()`]
+}
+
+
+
+
 
 Ref user_tickets: tickets.user_id > users.id // many to one
 Ref ticket_category: tickets.category_id > categories.id //many to one
 Ref ticket_assignee: tickets.assigned_to > users.id// many to one 
 Ref ticket_comments: comments.ticket_id > tickets.id // many to one 
 Ref user_comments: comments.user_id > users.id //many to one 
+Ref ticket_attachments: attachments.ticket_id > tickets.id // many to one
+Ref user_attachments: attachments.uploaded_by > users.id // many to one
