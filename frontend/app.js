@@ -219,7 +219,10 @@ if (adminTicketList) {
                 const row = document.createElement("tr");
 
                 const titleCell = document.createElement("td");
-                titleCell.textContent = ticket.title;
+                const titleLink = document.createElement("a");
+                titleLink.href = `ticket_details.html?id=${ticket.id}`;
+                titleLink.textContent = ticket.title;
+                titleCell.appendChild(titleLink);
                 row.appendChild(titleCell);
 
                 const ownerCell = document.createElement("td");
@@ -501,6 +504,10 @@ if (ticketTitle) {
                 const message = document.getElementById("message");
                 message.textContent = "Ticket not found";
                 message.style.color = "red";
+
+                document.getElementById("ticketDetailsSection").style.display = "none";
+                document.getElementById("commentsSection").style.display = "none";
+                document.getElementById("attachmentsSection").style.display = "none";
                 return;
             }
 
@@ -570,12 +577,74 @@ if (ticketTitle) {
                 commentsList.appendChild(item);
             }
         }
+        async function downloadAttachment(attachment) {
+            const response = await fetch(`${API_URL}/attachments/${attachment.id}`, {
+                headers: {
+                    "Authorization": `Bearer ${token}`,
+                },
+            });
+            const message = document.getElementById("message");
+            if (!response.ok) {
+                const result = await response.json();
+                const errorText = result.detail ? result.detail : "Couldn't download the attachment. Try again.";
+                message.textContent = errorText;
+                message.style.color = "red";
+                return;
+            }
+            const blob = await response.blob();
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = attachment.filename;
+            link.click();
+            URL.revokeObjectURL(url);
+        }
+        async function loadAttachments(ticket) {
+            const response = await fetch(`${API_URL}/tickets/${ticket.id}/attachments`, {
+                headers: {
+                    "Authorization": `Bearer ${token}`,
+                },
+            });
+
+            const attachments = await response.json();
+            const attachmentsList = document.getElementById("attachmentsList");
+            attachmentsList.innerHTML = "";   // safe: only empties the box
+
+            // No attachments yet
+            if (attachments.length === 0) {
+                attachmentsList.textContent = "No attachments yet";
+                return;
+            }
+
+            // One line per attachment: name . date
+            for (const attachment of attachments) {
+                const item = document.createElement("div");
+                item.className = "attachment";
+
+                const name = document.createElement("a");
+                name.textContent = attachment.filename;
+                name.href = "#";  //make it look like a link
+                name.addEventListener("click", (event) => {
+                    event.preventDefault();
+                    downloadAttachment(attachment);
+                });
+
+                const date = document.createElement("span");
+                date.textContent = ` (${new Date(attachment.created_at).toLocaleString()})`;
+
+                item.appendChild(name);
+                item.appendChild(date);
+                attachmentsList.appendChild(item);
+            }
+        }
+
 
         // 6. Load the ticket first, then its comments
         async function startTicketPage() {
             const ticket = await loadTicketDetails();
             if (ticket) {
                 loadComments(ticket);
+                loadAttachments(ticket);
                 const commentForm = document.getElementById("commentForm");
                 commentForm.addEventListener("submit", async (event) => {
                     event.preventDefault();
@@ -593,9 +662,31 @@ if (ticketTitle) {
                     if (response.ok) {
                         commentForm.reset();          // empty the box
                         loadComments(ticket);         // show the new comment
+                        message.textContent = "";
                     } else {
                         const message = document.getElementById("message");
                         message.textContent = "Couldn't add your comment. Try again.";
+                        message.style.color = "red";
+                    }
+                });
+                const attachmentForm = document.getElementById("attachmentForm");
+                attachmentForm.addEventListener("submit", async (event) => {
+                    event.preventDefault();
+                    const message = document.getElementById("message");
+                    const response = await fetch(`${API_URL}/tickets/${ticket.id}/attachments`, {
+                        method: "POST",
+                        headers: {
+                            "Authorization": `Bearer ${token}`,
+                        },
+                        body: new FormData(attachmentForm)
+                    });
+
+                    if (response.ok) {
+                        attachmentForm.reset();          // empty the box
+                        loadAttachments(ticket);         // show the new attachment
+                    } else {
+                        const result = await response.json();
+                        message.textContent = result.detail;
                         message.style.color = "red";
                     }
                 });
