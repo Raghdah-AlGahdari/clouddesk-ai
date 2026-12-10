@@ -404,3 +404,16 @@ def download_attachment(
         UPLOAD_DIR/attachment.stored_path,
         filename=attachment.filename,
     )
+    
+@app.get("/tickets/{ticket_id}/attachments", response_model=list[AttachmentResponse])
+def list_attachments(
+    ticket_id: int,
+    ticket: Ticket = Depends(get_ticket_for_user),  # noqa: B008
+    db: Session = Depends(get_db),  # noqa: B008
+):
+    attachments = (
+        db.execute(select(Attachment).where(Attachment.ticket_id == ticket_id).order_by(Attachment.created_at.asc()))
+        .scalars()
+        .all()
+    )
+    return attachments
