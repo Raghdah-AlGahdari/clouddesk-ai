@@ -28,19 +28,28 @@
         <main class="content">
             <a href="tickets.html">← Back to my tickets</a>
 
-            <section class="card">
+            <section class="card" id="ticketDetailsSection">
                 <h1 id="ticketTitle"></h1>
                 <p id="ticketCategoryDate"></p>
                 <div id="ticketBadges"></div>
                 <p id="ticketDescription"></p>
             </section>
-            <section class="card" style="margin-top: 24px;">
+            <section class="card" id="commentsSection" style="margin-top: 24px;">
                 <h2>Comments</h2>
                 <div id="commentsList"></div>
                 <form id="commentForm">
                     <label for="commentBody">Add a comment:</label>
                     <textarea id="commentBody" name="comment" required></textarea>
                     <button type="submit">Add Comment</button>
+                </form>
+            </section>
+            <section class="card" id="attachmentsSection" style="margin-top: 24px;">
+                <h2>Attachments</h2>
+                <div id="attachmentsList"></div>
+                <form id="attachmentForm" >
+                    <label for="attachmentFile">Add an attachment:</label>
+                    <input type="file" id="attachmentFile" accept=".png,.jpg,.jpeg,.pdf" name="file" required>
+                    <button type="submit">Upload Attachment</button>
                 </form>
             </section>
 
