@@ -42,6 +42,9 @@ UPLOAD_DIR = Path(__file__).parent / "uploads"
 ALLOWED_TYPES = {"image/jpeg", "image/png", "application/pdf"}
 MAX_FILE_SIZE = 5 * 1024 * 1024  # 5 MB
 
+@app.get("/health")
+def health():
+    return {"status": "ok"}
 
 def get_current_user(
     credentials: HTTPAuthorizationCredentials = Depends(bearer_scheme),  # noqa: B008
